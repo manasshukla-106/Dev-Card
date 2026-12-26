@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DEVCARD — Live GitHub Dashboard</title>
+<meta name="description" content="Type any GitHub username and instantly pull up a clean dashboard: bio, top repositories, followers, and language breakdown." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="style.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>◈</text></svg>">
+</head>
+<body>
+<div class="bg-grid" aria-hidden="true"></div>
+<div class="bg-glow glow-a" aria-hidden="true"></div>
+<div class="bg-glow glow-b" aria-hidden="true"></div>
+
+<header class="topbar">
+  <a class="brand" href="#">
+    <span class="brand-mark">◈</span>
+    <span>DEV<em>CARD</em></span>
+  </a>
+  <a class="topbar-link" href="https://docs.github.com/en/rest" target="_blank" rel="noopener">GitHub API ↗</a>
+</header>
+
+<main class="wrap">
+  <!-- HERO / SEARCH -->
+  <section class="hero">
+    <p class="eyebrow">Your live GitHub dashboard</p>
+    <h1>Type a username.<br><span class="grad">Meet the developer.</span></h1>
+    <p class="sub">Instantly pull up any developer's bio, top repositories, followers, and most-used languages — straight from the live GitHub API.</p>
+
+    <form id="searchForm" class="search" autocomplete="off">
+      <span class="search-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      </span>
+      <input id="usernameInput" type="text" placeholder="e.g. torvalds, gaearon, sindresorhus…" spellcheck="false" aria-label="GitHub username" />
+      <button id="searchBtn" type="submit"><span class="btn-label">Fetch Profile</span><span class="spinner hidden" id="btnSpinner"></span></button>
+    </form>
+    <p class="hint" id="formHint">Press <kbd>Enter</kbd> to search · No API key needed</p>
+
+    <div class="chips" id="sampleChips" aria-label="Try a sample user">
+      <span>Try:</span>
+      <button type="button" class="chip" data-user="torvalds">torvalds</button>
+      <button type="button" class="chip" data-user="gaearon">gaearon</button>
+      <button type="button" class="chip" data-user="sindresorhus">sindresorhus</button>
+      <button type="button" class="chip" data-user="yyx990803">yyx990803</button>
+    </div>
+
+    <div class="recent-row hidden" id="recentRow">
+      <span>Recent:</span>
+      <div class="chips" id="recentChips"></div>
+      <button type="button" class="clear-link" id="clearRecent">Clear</button>
+    </div>
+  </section>
+
+  <!-- ERROR -->
+  <div id="errorBox" class="error-box hidden" role="alert">
+    <div class="error-icon">!</div>
+    <div>
+      <h3 id="errorTitle">Something went wrong</h3>
+      <p id="errorMsg"></p>
+    </div>
+    <button id="dismissError" aria-label="Dismiss">&times;</button>
+  </div>
+
+  <!-- LOADING SKELETON -->
+  <section id="loadingState" class="hidden" aria-live="polite">
+    <div class="skeleton profile-skel">
+      <div class="sk sk-avatar"></div>
+      <div class="sk-lines"><div class="sk sk-line w60"></div><div class="sk sk-line w40"></div><div class="sk sk-line w80"></div></div>
+    </div>
+    <div class="stats-grid">
+      <div class="skeleton stat-skel"><div class="sk sk-line w50"></div><div class="sk sk-line w70 short"></div></div>
+      <div class="skeleton stat-skel"><div class="sk sk-line w50"></div><div class="sk sk-line w70 short"></div></div>
+      <div class="skeleton stat-skel"><div class="sk sk-line w50"></div><div class="sk sk-line w70 short"></div></div>
+      <div class="skeleton stat-skel"><div class="sk sk-line w50"></div><div class="sk sk-line w70 short"></div></div>
+    </div>
+    <p class="loading-text"><span class="spinner dark"></span> Fetching live data from GitHub…</p>
+  </section>
+
+  <!-- EMPTY STATE -->
+  <section id="emptyState" class="empty-state">
+    <div class="empty-terminal">
+      <div class="term-bar"><span></span><span></span><span></span><em>devcard — looking for a developer…</em></div>
+      <pre><code><span class="t-cmd">$ devcard search</span>
+<span class="t-dim">→ awaiting username_</span>
+<span class="t-dim">→ try “torvalds” or your own handle above ↑</span></code></pre>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="results" class="hidden">
+    <!-- PROFILE -->
+    <div class="results-toolbar">
+      <span class="results-title">Profile dashboard</span>
+      <button type="button" id="clearProfileBtn" class="btn-ghost clear-profile-btn">Clear Profile</button>
+    </div>
+    <article class="profile-card">
+      <img id="pAvatar" class="avatar" alt="Profile avatar" />
+      <div class="profile-main">
+        <div class="profile-head">
+          <div>
+            <h2 id="pName"></h2>
+            <p class="p-login"><a id="pLogin" href="#" target="_blank" rel="noopener"></a></p>
+          </div>
+          <a id="pHireable" class="hireable hidden" href="#" target="_blank" rel="noopener">Open to work</a>
+          <a id="pProfileLink" class="btn-ghost" href="#" target="_blank" rel="noopener">View on GitHub ↗</a>
+        </div>
+        <p id="pBio" class="bio"></p>
+        <ul class="meta-list" id="pMeta"></ul>
+      </div>
+    </article>
+
+    <!-- STATS -->
+    <div class="stats-grid">
+      <div class="stat-card"><span class="stat-num" id="sRepos">0</span><span class="stat-label">Repositories</span></div>
+      <div class="stat-card"><span class="stat-num" id="sFollowers">0</span><span class="stat-label">Followers</span></div>
+      <div class="stat-card"><span class="stat-num" id="sFollowing">0</span><span class="stat-label">Following</span></div>
+      <div class="stat-card"><span class="stat-num" id="sStars">0</span><span class="stat-label">Total Stars ★</span></div>
+    </div>
+
+    <!-- REPOS + CHART -->
+    <div class="content-grid">
+      <section class="panel">
+        <div class="panel-head">
+          <h3>Top Repositories</h3>
+          <span class="panel-sub">sorted by stars</span>
+        </div>
+        <div id="repoList" class="repo-list"></div>
+        <p id="repoEmpty" class="muted hidden">No public repositories found.</p>
+      </section>
+
+      <aside class="panel chart-panel">
+        <div class="panel-head">
+          <div>
+            <h3>Language Breakdown</h3>
+            <span class="panel-sub">by repository count</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="langChart" aria-label="Language breakdown chart"></canvas>
+          <div id="chartEmpty" class="chart-empty hidden">No language data yet.</div>
+        </div>
+        <ul id="langLegend" class="lang-legend"></ul>
+      </aside>
+    </div>
+  </section>
+
+  <footer>
+    <p>Data from the <a href="https://api.github.com" target="_blank" rel="noopener">public GitHub API</a> · 60 requests/hour per IP without a key</p>
+  </footer>
+</main>
+
+<script src="script.js"></script>
+</body>
+</html>
